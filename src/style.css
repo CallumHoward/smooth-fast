@@ -1,0 +1,173 @@
+/* Integer progress, 0 -> 100. Drives every percentage label and the jerky
+   fill (which snaps to whole values anyway). Registering it is what lets the
+   browser interpolate it; an unregistered property is a string and can't
+   animate. */
+@property --p {
+  syntax: "<integer>";
+  inherits: true;
+  initial-value: 0;
+}
+
+/* Fractional progress for the smooth fill — sub-pixel width so the motion is
+   continuous rather than stepping in ~1% (~5px) increments. */
+@property --pf {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+
+:root {
+  --bg: #0f1115;
+  --surface: #1a1d24;
+  --track: #2a2f3a;
+  --text: #e6e9ef;
+  --muted: #8a92a3;
+  --accent: #4c8bf5;
+  --accent-2: #7aa7ff;
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  background: var(--bg);
+  color: var(--text);
+  font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+#app {
+  width: min(560px, 90vw);
+  padding: 40px;
+  background: var(--surface);
+  border: 1px solid #252a33;
+  border-radius: 16px;
+}
+
+.bar + .bar {
+  margin-top: 28px;
+}
+
+.bar__caption {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-bottom: 8px;
+}
+
+.bar__label {
+  font-weight: 500;
+}
+
+.bar__percent {
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+/* Read the animated --p as text. counter-reset takes the live integer value,
+   so the label counts in lockstep with the fill width. */
+.bar__percent::after {
+  counter-reset: p var(--p);
+  content: counter(p) "%";
+}
+
+.bar__track {
+  height: 12px;
+  background: var(--track);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.bar__fill {
+  height: 100%;
+  width: calc(var(--p) * 1%);
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--accent), var(--accent-2));
+}
+
+/* Smooth bar fills from the fractional channel for continuous motion; its
+   label still reads the integer --p. */
+.bar--smooth .bar__fill {
+  width: calc(var(--pf) * 1%);
+}
+
+/* Shared 6s cycle: ~5s of motion + a hold at 100% so both bars reset
+   together on every loop. */
+.bar {
+  animation-duration: 6s;
+  animation-iteration-count: infinite;
+  animation-fill-mode: both;
+}
+
+/* Smooth: reaches 100% at the 4s mark (66.67% of the cycle), then holds.
+   Near-linear through the middle with a gentle ramp at each end. */
+.bar--smooth {
+  animation-name: smooth;
+  animation-timing-function: cubic-bezier(0.45, 0, 0.55, 1);
+}
+
+@keyframes smooth {
+  0% {
+    --p: 0;
+    --pf: 0;
+  }
+  66.67% {
+    --p: 100;
+    --pf: 100;
+  }
+  100% {
+    --p: 100;
+    --pf: 100;
+  }
+}
+
+/* Jerky: reaches 100% at the 5s mark (83.33%). step-end holds each segment's
+   value flat then snaps at the next keyframe — discrete jumps, no
+   interpolation. The keyframe spacing alone sets the Windows-transfer cadence:
+   wide gaps = long holds, narrow gaps = rapid-fire jumps. */
+.bar--jerky {
+  animation-name: jerky;
+  animation-timing-function: step-end;
+}
+
+@keyframes jerky {
+  0% {
+    --p: 0;
+  }
+  5% {
+    --p: 12;
+  } /* quick initial burst */
+  20% {
+    --p: 12;
+  } /* long early stall */
+  26.67% {
+    --p: 40;
+  } /* surge */
+  43.33% {
+    --p: 43;
+  } /* near-stall crawl */
+  53.33% {
+    --p: 47;
+  } /* slow crawl */
+  58.33% {
+    --p: 78;
+  } /* sudden jump */
+  73.33% {
+    --p: 80;
+  } /* stall near the end */
+  78.33% {
+    --p: 92;
+  }
+  83.33% {
+    --p: 100;
+  } /* finish at 5s */
+  100% {
+    --p: 100;
+  }
+}
